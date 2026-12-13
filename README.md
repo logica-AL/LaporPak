@@ -30,3 +30,20 @@ tile OpenStreetMap dan memerlukan koneksi internet. Jalankan
 Buat satu branch per tahap berikutnya, jalankan build, lalu commit dan push
 setelah perubahan siap ditinjau. Simpan perubahan database sebagai migrasi SQL
 di `supabase/migrations`.
+
+## Sambungkan Supabase
+
+1. Buat project Supabase untuk Lapor Pak. Jalankan isi berkas
+   `supabase/migrations/20261213000100_public_reports.sql` satu kali melalui
+   SQL Editor pada database proyek yang masih baru.
+2. Salin `.env.example` ke `.env.local` dan isi `VITE_SUPABASE_URL` serta
+   `VITE_SUPABASE_PUBLISHABLE_KEY` dari proyek tersebut. Hanya gunakan
+   publishable key untuk aplikasi browser. Jangan masukkan secret key atau
+   service role ke variabel `VITE_*`.
+3. Mulai ulang Vite. Jika Supabase sudah terhubung, halaman menampilkan data
+   asli dan database baru akan menampilkan keadaan kosong. Jika kedua
+   variabel kosong, aplikasi memakai data contoh.
+
+Migrasi fondasi mengaktifkan Row Level Security pada tabel, memberi akses baca
+publik melalui proyeksi RPC, dan belum membuka penulisan laporan dari browser.
+Penulisan jurnal, autentikasi, serta unggah foto menyusul pada tahap masing-masing.

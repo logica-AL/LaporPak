@@ -1,22 +1,21 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
 import ReportMap from './ReportMap'
-import { ENTRY_LABELS, exampleEntries, exampleReports, formatDate, STATUSES, type Entry, type Report } from './reports'
+import { demoData, demoMode, loadPublicData, type PublicData } from './publicData'
+import { ENTRY_LABELS, formatDate, STATUSES, type Entry, type Report } from './reports'
 
 function StatusBadge({ status }: { status: Report['status'] }) {
   return <span className={`status ${status}`}>{STATUSES[status].label}</span>
 }
 
-function ReportCard({ report, onSelect }: { report: Report; onSelect?: (report: Report) => void }) {
+function ReportCard({ report }: { report: Report }) {
   return (
     <article className="card">
       <div className="card-meta"><span className="report-code">{report.code}</span><StatusBadge status={report.status} /></div>
       <h3>{report.title}</h3>
       <p>{report.location}</p>
       <p className="small">{report.category} · {report.residents} warga</p>
-      {onSelect
-        ? <button type="button" className="text-link" onClick={() => onSelect(report)}>Tampilkan ringkasan</button>
-        : <Link className="text-link" to={`/laporan/${report.id}`}>Lihat detail jurnal <span aria-hidden="true">→</span></Link>}
+      <Link className="text-link" to={`/laporan/${report.id}`}>Lihat detail jurnal <span aria-hidden="true">→</span></Link>
     </article>
   )
 }
@@ -140,8 +139,26 @@ function Missing({ title = 'Halaman tidak ditemukan' }: { title?: string }) {
 }
 
 export default function App() {
-  const reports = exampleReports
-  const entries = exampleEntries
+  const [data, setData] = useState<PublicData | null>(demoMode ? demoData : null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (demoMode) return
+    const controller = new AbortController()
+    void loadPublicData(controller.signal).then((result) => {
+      if (!controller.signal.aborted) setData(result)
+    }, () => {
+      if (!controller.signal.aborted) setFailed(true)
+    })
+    return () => controller.abort()
+  }, [attempt])
+
+  function retry() {
+    setFailed(false)
+    setAttempt((value) => value + 1)
+  }
+
   return (
     <>
       <header className="site-header"><div className="shell navbar">
@@ -151,13 +168,19 @@ export default function App() {
           <NavLink to="/aduan">Daftar Aduan</NavLink>
         </nav>
       </div></header>
-      <div className="shell"><div className="notice">Pratinjau lokal · data contoh</div></div>
-      <Routes>
-        <Route path="/" element={<PublicView reports={reports} entries={entries} mapView />} />
-        <Route path="/aduan" element={<PublicView reports={reports} entries={entries} mapView={false} />} />
-        <Route path="/laporan/:id" element={<ReportDetail reports={reports} entries={entries} />} />
+      {demoMode && <div className="shell"><div className="notice">Pratinjau lokal · data contoh</div></div>}
+      {failed && <main className="shell empty" role="alert">
+        <h1>Aduan belum dapat dimuat</h1>
+        <p>Periksa koneksi lalu coba lagi.</p>
+        <button type="button" className="text-link" onClick={retry}>Coba Lagi</button>
+      </main>}
+      {!failed && !data && <main className="shell empty" role="status">Memuat laporan…</main>}
+      {data && <Routes>
+        <Route path="/" element={<PublicView {...data} mapView />} />
+        <Route path="/aduan" element={<PublicView {...data} mapView={false} />} />
+        <Route path="/laporan/:id" element={<ReportDetail {...data} />} />
         <Route path="*" element={<Missing />} />
-      </Routes>
+      </Routes>}
     </>
   )
 }
