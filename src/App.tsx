@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, NavLink, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
 import ReportMap from './ReportMap'
-import { demoData, demoMode, loadPublicData, type PublicData } from './publicData'
+import { demoData, loadPublicData, type PublicData } from './publicData'
+import { demoMode } from './supabase'
+import { AccountNav, Credentials, LogoutPage, ProfilePage, RequireRole } from './AccountPages'
 import { ENTRY_LABELS, formatDate, STATUSES, type Entry, type Report } from './reports'
 
 function StatusBadge({ status }: { status: Report['status'] }) {
@@ -20,13 +22,13 @@ function ReportCard({ report }: { report: Report }) {
   )
 }
 
-function PublicView({ reports, entries, mapView }: { reports: Report[]; entries: Entry[]; mapView: boolean }) {
+function PublicView({ reports, entries, mapView, staff = false }: { reports: Report[]; entries: Entry[]; mapView: boolean; staff?: boolean }) {
   const [params, setParams] = useSearchParams()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const query = params.get('q') ?? ''
   const category = params.get('kategori') ?? ''
   const status = params.get('status') ?? ''
-  const feed = !mapView && params.get('tab') === 'kabar'
+  const feed = !mapView && !staff && params.get('tab') === 'kabar'
   const categories = useMemo(() => [...new Set(reports.map((item) => item.category))].sort(), [reports])
   const filtered = useMemo(() => reports.filter((report) => (
     (!category || report.category === category) &&
@@ -49,10 +51,10 @@ function PublicView({ reports, entries, mapView }: { reports: Report[]; entries:
   return (
     <main className="shell">
       <div className="page-heading">
-        <h1>{mapView ? 'Peta laporan' : 'Aduan publik'}</h1>
-        <p>{mapView ? 'Lihat lokasi dan perkembangan laporan fasilitas umum.' : 'Cari laporan fasilitas umum dan baca perkembangan terbaru.'}</p>
+        <h1>{staff ? 'Dashboard Pemerintah' : mapView ? 'Peta laporan' : 'Aduan publik'}</h1>
+        <p>{staff ? 'Antrean laporan fasilitas umum.' : mapView ? 'Lihat lokasi dan perkembangan laporan fasilitas umum.' : 'Cari laporan fasilitas umum dan baca perkembangan terbaru.'}</p>
       </div>
-      {mapView && <div className="counts" aria-label="Jumlah laporan per status">
+      {(mapView || staff) && <div className="counts" aria-label="Jumlah laporan per status">
         {Object.entries(STATUSES).map(([key, info]) => (
           <div key={key} className="count">
             <strong>{reports.filter((report) => report.status === key).length}</strong>
@@ -60,7 +62,7 @@ function PublicView({ reports, entries, mapView }: { reports: Report[]; entries:
           </div>
         ))}
       </div>}
-      {!mapView && <nav className="tabs" aria-label="Tampilan aduan">
+      {!mapView && !staff && <nav className="tabs" aria-label="Tampilan aduan">
         <button type="button" aria-pressed={!feed} onClick={() => filter('tab', '')}>Daftar Aduan</button>
         <button type="button" aria-pressed={feed} onClick={() => filter('tab', 'kabar')}>Kabar Terbaru</button>
       </nav>}
@@ -159,6 +161,15 @@ export default function App() {
     setAttempt((value) => value + 1)
   }
 
+  function publicPage(render: (publicData: PublicData) => React.ReactNode) {
+    if (failed) return <main className="shell empty" role="alert">
+      <h1>Aduan belum dapat dimuat</h1>
+      <p>Periksa koneksi lalu coba lagi.</p>
+      <button type="button" className="text-link" onClick={retry}>Coba Lagi</button>
+    </main>
+    return data ? render(data) : <main className="shell empty" role="status">Memuat laporan…</main>
+  }
+
   return (
     <>
       <header className="site-header"><div className="shell navbar">
@@ -166,21 +177,23 @@ export default function App() {
         <nav aria-label="Navigasi utama">
           <NavLink end to="/">Peta</NavLink>
           <NavLink to="/aduan">Daftar Aduan</NavLink>
+          <AccountNav />
         </nav>
       </div></header>
       {demoMode && <div className="shell"><div className="notice">Pratinjau lokal · data contoh</div></div>}
-      {failed && <main className="shell empty" role="alert">
-        <h1>Aduan belum dapat dimuat</h1>
-        <p>Periksa koneksi lalu coba lagi.</p>
-        <button type="button" className="text-link" onClick={retry}>Coba Lagi</button>
-      </main>}
-      {!failed && !data && <main className="shell empty" role="status">Memuat laporan…</main>}
-      {data && <Routes>
-        <Route path="/" element={<PublicView {...data} mapView />} />
-        <Route path="/aduan" element={<PublicView {...data} mapView={false} />} />
-        <Route path="/laporan/:id" element={<ReportDetail {...data} />} />
+      <Routes>
+        <Route path="/" element={publicPage((result) => <PublicView {...result} mapView />)} />
+        <Route path="/aduan" element={publicPage((result) => <PublicView {...result} mapView={false} />)} />
+        <Route path="/laporan/:id" element={publicPage((result) => <ReportDetail {...result} />)} />
+        <Route path="/login" element={<Credentials key="login" />} />
+        <Route path="/register" element={<Credentials register key="register" />} />
+        <Route path="/keluar" element={<LogoutPage />} />
+        <Route path="/kontribusi-saya" element={<RequireRole role="masyarakat"><ProfilePage /></RequireRole>} />
+        <Route path="/pemerintah" element={<RequireRole role="pemerintah">
+          {publicPage((result) => <PublicView {...result} staff mapView={false} />)}
+        </RequireRole>} />
         <Route path="*" element={<Missing />} />
-      </Routes>}
+      </Routes>
     </>
   )
 }

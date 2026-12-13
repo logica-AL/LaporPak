@@ -46,4 +46,22 @@ di `supabase/migrations`.
 
 Migrasi fondasi mengaktifkan Row Level Security pada tabel, memberi akses baca
 publik melalui proyeksi RPC, dan belum membuka penulisan laporan dari browser.
-Penulisan jurnal, autentikasi, serta unggah foto menyusul pada tahap masing-masing.
+Penulisan jurnal dan unggah foto menyusul pada tahap masing-masing.
+
+## Daftar, masuk, dan profil
+
+Setelah migrasi baca publik terpasang, jalankan
+`supabase/migrations/20261213000200_auth_profiles.sql` satu kali. Migrasi ini
+membuat profil Masyarakat saat akun baru dibuat, melengkapi profil akun lama,
+dan membatasi perubahan nama tampilan pada profil pemiliknya.
+
+Buka `/register` untuk daftar dan `/login` untuk masuk menggunakan email dan
+kata sandi. Menu Profil menampilkan nama tampilan serta email yang hanya dapat
+dibaca. Jika konfirmasi email aktif di Supabase, akun baru terlebih dahulu
+mendapat panduan konfirmasi sebelum login.
+
+Akun Pemerintah disiapkan oleh pengelola. Setelah pembentukan akun melalui
+Supabase Auth, pengelola menetapkan `role = 'pemerintah'` dan `instansi` pada
+profil berdasarkan UUID akun yang terverifikasi. Pendaftaran publik selalu
+menghasilkan akun Masyarakat. Dashboard Pemerintah pada tahap ini menampilkan
+antrean baca saja.

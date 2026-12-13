@@ -68,3 +68,18 @@ main { padding-bottom: 2rem; }
   .count { padding: .5rem; }
   .count span { font-size: .72rem; }
 }
+
+.account { max-width: 480px; margin-top: 2rem; }
+.account > p, .account-form { margin-top: 1rem; }
+.account-form fieldset, .account-form { display: grid; gap: .9rem; }
+.account-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.account-actions .text-link { margin-top: 0; }
+.account-back { margin-left: 1rem; }
+.card .account-error { color: #991b1b; }
+.primary-action { justify-self: start; padding: .58rem .85rem; border-radius: .5rem; background: #1d4ed8; color: white; font-weight: 650; }
+.primary-action:disabled { opacity: .55; cursor: default; }
+@media (max-width: 500px) {
+  .navbar { gap: .4rem; }
+  .navbar nav { gap: .15rem; flex-wrap: wrap; justify-content: flex-end; padding-block: .2rem; }
+  .navbar nav a { padding: .35rem .3rem; font-size: .8rem; }
+}

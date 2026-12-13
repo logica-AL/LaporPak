@@ -1,18 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
+import { supabase } from './supabase'
 import { exampleEntries, exampleReports, type Entry, type Report } from './reports'
 
 type EntryRow = Omit<Entry, 'reportId' | 'createdAt'> & { report_id: string; created_at: string }
-
-const url = import.meta.env.VITE_SUPABASE_URL?.trim()
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
-export const demoMode = !url && !key
-
-function getPublicClient() {
-  if (!url || !key) throw new Error('Konfigurasi Supabase belum lengkap.')
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  })
-}
 
 const pageSize = 200
 
@@ -39,7 +28,8 @@ export interface PublicData {
 export const demoData: PublicData = { reports: exampleReports, entries: exampleEntries }
 
 export async function loadPublicData(signal: AbortSignal): Promise<PublicData> {
-  const client = getPublicClient()
+  const client = supabase
+  if (!client) throw new Error('Konfigurasi Supabase belum lengkap.')
   const [reports, updates] = await Promise.all([
     fetchAll<Report>((from, to) =>
       client.rpc('list_public_reports').order('code').range(from, to).abortSignal(signal), signal),
