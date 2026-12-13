@@ -69,7 +69,8 @@ antrean baca saja.
 ## Buat Aduan
 
 Jalankan `supabase/migrations/20261213000300_resident_reports.sql` setelah
-migrasi akun. Migrasi ini membuat bucket privat `report-photos` dan operasi
+migrasi akun. Lanjutkan dengan `supabase/migrations/20261213000400_simplify_categories.sql`
+untuk memakai kategori Jalan, Fasilitas Umum, dan Lainnya. Migrasi tahap Buat Aduan membuat bucket privat `report-photos` dan operasi
 pembuatan laporan serta update warga.
 
 Masuk sebagai Masyarakat, pilih **+ Lapor Kerusakan** di peta, geser peta,

@@ -7,7 +7,7 @@ import { reportPhotos } from './reportWrite'
 import { demoData, loadPublicData, type PublicData } from './publicData'
 import { demoMode } from './supabase'
 import { AccountNav, Credentials, LogoutPage, ProfilePage, RequireRole } from './AccountPages'
-import { ENTRY_LABELS, formatDate, STATUSES, type Entry, type Report } from './reports'
+import { ENTRY_LABELS, formatDate, REPORT_CATEGORIES, STATUSES, type Entry, type Report } from './reports'
 
 function StatusBadge({ status }: { status: Report['status'] }) {
   return <span className={`status ${status}`}>{STATUSES[status].label}</span>
@@ -33,7 +33,6 @@ function PublicView({ reports, entries, mapView, staff = false }: { reports: Rep
   const category = params.get('kategori') ?? ''
   const status = params.get('status') ?? ''
   const feed = !mapView && !staff && params.get('tab') === 'kabar'
-  const categories = useMemo(() => [...new Set(reports.map((item) => item.category))].sort(), [reports])
   const filtered = useMemo(() => reports.filter((report) => (
     (!category || report.category === category) &&
     (!status || report.status === status) &&
@@ -75,7 +74,7 @@ function PublicView({ reports, entries, mapView, staff = false }: { reports: Rep
         <label>Cari laporan<input type="search" placeholder="Judul atau nama jalan" value={query} onChange={(event) => filter('q', event.target.value)} /></label>
         <label>Kategori<select value={category} onChange={(event) => filter('kategori', event.target.value)}>
           <option value="">Semua kategori</option>
-          {categories.map((value) => <option key={value}>{value}</option>)}
+          {REPORT_CATEGORIES.map((value) => <option key={value}>{value}</option>)}
         </select></label>
         <label>Status<select value={status} onChange={(event) => filter('status', event.target.value)}>
           <option value="">Semua status</option>

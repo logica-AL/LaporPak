@@ -92,7 +92,14 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
       } else {
         setError(message === 'lapor_report_closed'
           ? 'Laporan ini sudah diselesaikan atau sudah tidak tersedia.'
-          : 'Aduan belum tersimpan. Isian dan foto tetap tersedia. Coba lagi.')
+          : message === 'lapor_category_inactive'
+            ? 'Kategori ini sudah tidak aktif. Pilih kategori yang baru.'
+            : 'Aduan belum tersimpan. Isian dan foto tetap tersedia. Coba lagi.')
+        if (message === 'lapor_category_inactive') {
+          setDraft((previous) => ({ ...previous, category: 0 }))
+          setCandidates([])
+          setAttempt((value) => value + 1)
+        }
       }
     } finally {
       setBusy(false)

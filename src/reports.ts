@@ -1,3 +1,5 @@
+export const REPORT_CATEGORIES = ['Jalan', 'Fasilitas Umum', 'Lainnya'] as const
+
 export const STATUSES = {
   belum_ada_tindakan: { label: 'Belum Ada Tindakan', pin: '#DC2626' },
   proses: { label: 'Proses', pin: '#D97706' },
@@ -44,17 +46,17 @@ export const formatDate = new Intl.DateTimeFormat('id-ID', {
 export const exampleReports: Report[] = [
   {
     id: 'lp-0241', code: 'LP-0241', title: 'Jalan berlubang di Jl. Manyar',
-    category: 'Jalan Berlubang', location: 'Jl. Manyar Kertoarjo, Surabaya',
+    category: 'Jalan', location: 'Jl. Manyar Kertoarjo, Surabaya',
     latitude: -7.2853, longitude: 112.7724, status: 'proses', residents: 4,
   },
   {
     id: 'lp-0242', code: 'LP-0242', title: 'Jalan berlubang di akses halte',
-    category: 'Jalan Berlubang', location: 'Akses halte Jl. Manyar, Surabaya',
+    category: 'Jalan', location: 'Akses halte Jl. Manyar, Surabaya',
     latitude: -7.2859, longitude: 112.7665, status: 'belum_ada_tindakan', residents: 1,
   },
   {
     id: 'lp-0238', code: 'LP-0238', title: 'Saluran drainase tersumbat',
-    category: 'Drainase Tersumbat', location: 'Jl. Gubeng, Surabaya',
+    category: 'Fasilitas Umum', location: 'Jl. Gubeng, Surabaya',
     latitude: -7.2681, longitude: 112.7542, status: 'diselesaikan', residents: 1,
   },
 ]
