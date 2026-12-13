@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, NavLink, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import ReportMap from './ReportMap'
+import CreateReportPage from './CreateReportPage'
+import { useAuth } from './auth'
+import { reportPhotos } from './reportWrite'
 import { demoData, loadPublicData, type PublicData } from './publicData'
 import { demoMode } from './supabase'
 import { AccountNav, Credentials, LogoutPage, ProfilePage, RequireRole } from './AccountPages'
@@ -24,6 +27,7 @@ function ReportCard({ report }: { report: Report }) {
 
 function PublicView({ reports, entries, mapView, staff = false }: { reports: Report[]; entries: Entry[]; mapView: boolean; staff?: boolean }) {
   const [params, setParams] = useSearchParams()
+  const { profile } = useAuth()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const query = params.get('q') ?? ''
   const category = params.get('kategori') ?? ''
@@ -50,9 +54,10 @@ function PublicView({ reports, entries, mapView, staff = false }: { reports: Rep
 
   return (
     <main className="shell">
-      <div className="page-heading">
-        <h1>{staff ? 'Dashboard Pemerintah' : mapView ? 'Peta laporan' : 'Aduan publik'}</h1>
-        <p>{staff ? 'Antrean laporan fasilitas umum.' : mapView ? 'Lihat lokasi dan perkembangan laporan fasilitas umum.' : 'Cari laporan fasilitas umum dan baca perkembangan terbaru.'}</p>
+      <div className="page-heading report-heading">
+        <div><h1>{staff ? 'Dashboard Pemerintah' : mapView ? 'Peta laporan' : 'Aduan publik'}</h1>
+        <p>{staff ? 'Antrean laporan fasilitas umum.' : mapView ? 'Lihat lokasi dan perkembangan laporan fasilitas umum.' : 'Cari laporan fasilitas umum dan baca perkembangan terbaru.'}</p></div>
+        {mapView && profile?.role !== 'pemerintah' && <Link className="primary-action" to="/lapor">+ Lapor Kerusakan</Link>}
       </div>
       {(mapView || staff) && <div className="counts" aria-label="Jumlah laporan per status">
         {Object.entries(STATUSES).map(([key, info]) => (
@@ -112,28 +117,55 @@ function PublicView({ reports, entries, mapView, staff = false }: { reports: Rep
 
 function ReportDetail({ reports, entries }: { reports: Report[]; entries: Entry[] }) {
   const { id } = useParams()
+  const { state } = useLocation()
+  const { profile } = useAuth()
   const report = reports.find((item) => item.id === id)
+  const reportId = report?.id
+  const [photos, setPhotos] = useState<{ reportId: string; urls: Record<string, string> } | null>(null)
+
+  useEffect(() => {
+    if (demoMode || !reportId) return
+    let current = true
+    void reportPhotos(reportId).then((urls) => {
+      if (current) setPhotos({ reportId, urls })
+    }, () => {})
+    return () => { current = false }
+  }, [reportId, entries])
+
   if (!report) return <Missing title="Laporan tidak ditemukan" />
   const journal = entries.filter((entry) => entry.reportId === id)
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
   return (
     <main className="shell detail">
       <Link className="text-link" to="/aduan">← Daftar Aduan</Link>
+      {typeof state?.notice === 'string' && <p className="report-notice" role="status">{state.notice}</p>}
       <div className="page-heading">
         <div className="card-meta"><span className="report-code">{report.code}</span><StatusBadge status={report.status} /></div>
         <h1>{report.title}</h1>
         <p>{report.location} · {report.residents} warga</p>
+        {report.status !== 'diselesaikan' && profile?.role !== 'pemerintah' &&
+          <Link className="text-link" to={`/laporan/${report.id}/update`}>Tambahkan Update Kondisi</Link>}
       </div>
       <h2>Jurnal Perkembangan</h2>
       <section className="journal" aria-label="Jurnal Perkembangan">
         {journal.map((entry) => <article key={entry.id} className="card">
           <p className="small">{ENTRY_LABELS[entry.type]} · {formatDate.format(new Date(entry.createdAt))} WIB</p>
           <h3>{entry.author}</h3><p>{entry.note}</p>
+          {photos?.reportId === reportId && photos?.urls[entry.id] &&
+            <img className="report-photo" src={photos.urls[entry.id]} alt="Bukti foto kondisi pada entri jurnal" loading="lazy" />}
         </article>)}
         {!journal.length && <p>Belum ada entri jurnal.</p>}
       </section>
     </main>
   )
+}
+
+function UpdateRoute({ reports, onSaved }: { reports: Report[]; onSaved: () => void }) {
+  const { id } = useParams()
+  const report = reports.find((item) => item.id === id)
+  if (!report) return <Missing title="Laporan tidak ditemukan" />
+  if (report.status === 'diselesaikan') return <Missing title="Laporan ini sudah diselesaikan" />
+  return <CreateReportPage key={report.id} existing={report} onSaved={onSaved} />
 }
 
 function Missing({ title = 'Halaman tidak ditemukan' }: { title?: string }) {
@@ -161,6 +193,11 @@ export default function App() {
     setAttempt((value) => value + 1)
   }
 
+  function refreshReports() {
+    setData(null)
+    retry()
+  }
+
   function publicPage(render: (publicData: PublicData) => React.ReactNode) {
     if (failed) return <main className="shell empty" role="alert">
       <h1>Aduan belum dapat dimuat</h1>
@@ -185,6 +222,10 @@ export default function App() {
         <Route path="/" element={publicPage((result) => <PublicView {...result} mapView />)} />
         <Route path="/aduan" element={publicPage((result) => <PublicView {...result} mapView={false} />)} />
         <Route path="/laporan/:id" element={publicPage((result) => <ReportDetail {...result} />)} />
+        <Route path="/lapor" element={<RequireRole role="masyarakat"><CreateReportPage onSaved={refreshReports} /></RequireRole>} />
+        <Route path="/laporan/:id/update" element={<RequireRole role="masyarakat">
+          {publicPage((result) => <UpdateRoute reports={result.reports} onSaved={refreshReports} />)}
+        </RequireRole>} />
         <Route path="/login" element={<Credentials key="login" />} />
         <Route path="/register" element={<Credentials register key="register" />} />
         <Route path="/keluar" element={<LogoutPage />} />

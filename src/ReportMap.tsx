@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { circleMarker, layerGroup, map, tileLayer, type LayerGroup, type Map } from 'leaflet'
+import { circleMarker, layerGroup, type LayerGroup, type Map } from 'leaflet'
 import { STATUSES, type Report } from './reports'
+import { createCityMap } from './mapBase'
 
 export default function ReportMap({ reports, onSelect }: {
   reports: Report[]
@@ -12,12 +13,7 @@ export default function ReportMap({ reports, onSelect }: {
 
   useEffect(() => {
     if (!container.current) return
-    const instance = map(container.current, { scrollWheelZoom: false })
-      .setView([-7.2756, 112.755], 13)
-    tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19,
-    }).addTo(instance)
+    const instance = createCityMap(container.current)
     markers.current = layerGroup().addTo(instance)
     activeMap.current = instance
     const resize = new ResizeObserver(() => instance.invalidateSize())

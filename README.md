@@ -46,7 +46,7 @@ di `supabase/migrations`.
 
 Migrasi fondasi mengaktifkan Row Level Security pada tabel, memberi akses baca
 publik melalui proyeksi RPC, dan belum membuka penulisan laporan dari browser.
-Penulisan jurnal dan unggah foto menyusul pada tahap masing-masing.
+Penulisan warga memerlukan migrasi tahap Buat Aduan.
 
 ## Daftar, masuk, dan profil
 
@@ -65,3 +65,15 @@ Supabase Auth, pengelola menetapkan `role = 'pemerintah'` dan `instansi` pada
 profil berdasarkan UUID akun yang terverifikasi. Pendaftaran publik selalu
 menghasilkan akun Masyarakat. Dashboard Pemerintah pada tahap ini menampilkan
 antrean baca saja.
+
+## Buat Aduan
+
+Jalankan `supabase/migrations/20261213000300_resident_reports.sql` setelah
+migrasi akun. Migrasi ini membuat bucket privat `report-photos` dan operasi
+pembuatan laporan serta update warga.
+
+Masuk sebagai Masyarakat, pilih **+ Lapor Kerusakan** di peta, geser peta,
+lalu pilih lokasi dan lengkapi laporan. Aplikasi memeriksa laporan aktif
+berkategori sama dalam radius 30 meter. Warga dapat menambahkan update pada
+laporan yang cocok atau menerbitkan titik baru secara terpisah. Hasilnya
+tampil di jurnal dengan foto bukti.

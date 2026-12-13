@@ -13,8 +13,9 @@ function AccountShell({ title, children }: { title: string; children: ReactNode 
 
 export function RequireRole({ role, children }: { role: AccountRole; children: ReactNode }) {
   const { sessionReady, user, profile, profileLoading, retryProfile } = useAuth()
+  const { pathname } = useLocation()
   if (!sessionReady || profileLoading) return <AccountShell title="Memuat akun"><p role="status">Tunggu sebentar…</p></AccountShell>
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" state={{ from: pathname }} replace />
   if (!profile) return <AccountShell title="Profil belum dapat dimuat">
     <p role="alert">Periksa koneksi untuk memuat kembali profilmu.</p>
     <button className="text-link" type="button" onClick={retryProfile}>Coba Lagi</button>
@@ -43,8 +44,14 @@ export function Credentials({ register = false }: { register?: boolean }) {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const title = register ? 'Daftar Akun Warga' : 'Masuk'
+  const { state } = useLocation()
+  const requested = typeof state?.from === 'string' ? state.from : ''
   if (sessionReady && user && !profileLoading) {
-    return <Navigate to={profile ? accountHome(profile.role) : '/kontribusi-saya'} replace />
+    const isResidentAction = requested === '/lapor' || /^\/laporan\/[a-z0-9-]+\/update$/i.test(requested)
+    const destination = profile?.role === 'masyarakat' && isResidentAction
+      ? requested
+      : profile ? accountHome(profile.role) : '/kontribusi-saya'
+    return <Navigate to={destination} replace />
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +114,7 @@ export function Credentials({ register = false }: { register?: boolean }) {
         <button className="primary-action" type="submit">{pending ? 'Memproses…' : title}</button>
       </fieldset>
     </form>
-    <Link className="text-link" to={register ? '/login' : '/register'}>{register ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}</Link>
+    <Link className="text-link" to={register ? '/login' : '/register'} state={state}>{register ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'}</Link>
   </AccountShell>
 }
 
