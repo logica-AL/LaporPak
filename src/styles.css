@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #1d4ed8;
+  --color-brand-dark: #1e3a8a;
+  --color-brand-soft: #dbeafe;
+  --color-bg-base: #f8fafc;
+  --color-bg-surface: #ffffff;
+  --color-border-subtle: #e2e8f0;
+}
+
+:root { color: #0f172a; background: var(--color-bg-base); font-family: system-ui, sans-serif; }
+body { margin: 0; }
+button, select { cursor: pointer; }
+:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.shell { width: min(100% - 2rem, 1280px); margin-inline: auto; }
+.site-header { background: var(--color-brand-dark); color: white; }
+.navbar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.navbar nav { display: flex; gap: .4rem; align-items: center; }
+.navbar nav a { padding: .5rem .65rem; border-radius: .5rem; font-size: .9rem; color: #dbeafe; }
+.navbar nav a[aria-current="page"] { background: #ffffff26; color: white; }
+.brand { font-size: 1.25rem; font-weight: 750; white-space: nowrap; }
+.notice { margin-top: 1rem; color: #475569; font-size: .8rem; }
+.page-heading { margin-block: 1.4rem; }
+h1 { font-size: clamp(1.85rem, 4vw, 2.7rem); font-weight: 760; line-height: 1.12; letter-spacing: -.04em; }
+h2 { font-size: 1.25rem; font-weight: 720; }
+h3 { font-size: 1.05rem; font-weight: 720; line-height: 1.35; }
+.page-heading p, .card p { color: #475569; margin-top: .4rem; }
+.counts, .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.count, .card, .map-panel, .empty { background: white; border: 1px solid var(--color-border-subtle); border-radius: .8rem; }
+.count { padding: .85rem; display: grid; gap: .25rem; }
+.count strong { font-size: 1.35rem; }
+.count span { font-size: .8rem; display: flex; gap: .35rem; align-items: center; }
+.count i { width: .55rem; height: .55rem; border-radius: 50%; flex: 0 0 auto; }
+.filters { grid-template-columns: 2fr 1fr 1fr; }
+label { display: grid; min-width: 0; gap: .3rem; color: #334155; font-size: .85rem; font-weight: 600; }
+input, select { border: 1px solid #b7c5d7; background: white; border-radius: .5rem; padding: .55rem .65rem; width: 100%; min-width: 0; font: inherit; }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: .9rem; margin-bottom: 1rem; }
+.map-canvas { min-height: 460px; isolation: isolate; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: .8rem; background: #e2e8f0; grid-column: 1; }
+.map-panel { align-self: start; padding: .85rem; }
+.map-panel .card { border: 0; padding: .15rem 0 .85rem; }
+.card { padding: 1rem; }
+.card-meta { display: flex; align-items: flex-start; flex-wrap: wrap; gap: .45rem .65rem; margin-bottom: .7rem; }
+.report-code { color: #475569; font-family: ui-monospace, monospace; font-size: .82rem; font-weight: 650; }
+.status { border-radius: 999px; padding: .16rem .45rem; font-size: .73rem; font-weight: 700; }
+.belum_ada_tindakan { background: #fee2e2; color: #991b1b; }
+.proses { background: #fef3c7; color: #92400e; }
+.diselesaikan { background: #d1fae5; color: #065f46; }
+.small { font-size: .82rem; }
+.text-link { display: inline-block; color: #1d4ed8; font-weight: 650; margin-top: .65rem; text-align: left; }
+.text-link:hover, .journal h3 a:hover { text-decoration: underline; }
+.tabs { display: flex; gap: .5rem; margin-bottom: .85rem; }
+.tabs button { padding: .55rem .75rem; border-radius: .5rem; background: #e2e8f0; }
+.tabs button[aria-pressed="true"] { color: #1e3a8a; background: #dbeafe; font-weight: 700; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: .85rem; }
+.journal { display: grid; gap: .75rem; margin-top: .75rem; }
+.journal .byline { font-weight: 650; }
+.detail { max-width: 760px; }
+.empty { margin-block: .85rem; padding: 1rem; }
+main { padding-bottom: 2rem; }
+@media (max-width: 720px) {
+  .filters { grid-template-columns: 1fr 1fr; }
+  .filters label:first-child { grid-column: 1 / -1; }
+  .map-layout { grid-template-columns: 1fr; gap: .5rem; }
+  .map-canvas { min-height: 355px; }
+}
+@media (max-width: 390px) {
+  .count { padding: .5rem; }
+  .count span { font-size: .72rem; }
+}
