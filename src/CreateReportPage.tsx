@@ -1,36 +1,80 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import AppIcon from './AppIcon'
 import LocationPicker from './LocationPicker'
-import { STATUSES, type Report } from './reports'
+import ReportCamera from './ReportCamera'
+import { STATUSES, type Report, type StaffNextStatus } from './reports'
 import {
-  addReportUpdate, createReport, findCandidates, newPhotoPath, photoError,
+  addReportUpdate, advanceReportAsStaff, createReport, findCandidates, newPhotoPath, prepareReportPhoto,
   reportCategories, uploadPhoto, type Candidate, type Coordinates, type DraftFields, type ReportCategory,
 } from './reportWrite'
 
 interface PhotoDraft { file: File; path: string }
 const emptyDraft: DraftFields = { category: 0, title: '', location: '', note: '' }
 
-function PhotoInput({ photo, onChange }: { photo: PhotoDraft | null; onChange: (file: File | null) => void }) {
-  const [preview, setPreview] = useState<string | null>(null)
+function PhotoInput({ photo, preparing, error, onChange }: {
+  photo: PhotoDraft | null
+  preparing: boolean
+  error: string
+  onChange: (file: File | null) => void
+}) {
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const gallery = useRef<HTMLInputElement>(null)
+  const [preview, setPreview] = useState<{ file: File; url: string } | null>(null)
+
   useEffect(() => {
     if (!photo) return
     const url = URL.createObjectURL(photo.file)
-    setPreview(url)
+    setPreview({ file: photo.file, url })
     return () => URL.revokeObjectURL(url)
   }, [photo])
-  return <div>
-    <label>Foto kondisi<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => onChange(event.target.files?.[0] ?? null)} /></label>
-    <p className="small">JPG, PNG, atau WebP. Maksimal 5 MB.</p>
-    {photo && preview && <img className="report-photo" src={preview} alt="Pratinjau foto kondisi aduan" />}
-  </div>
+
+  function selectPhoto(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
+    if (file) onChange(file)
+  }
+
+  return <section className="photo-input" aria-labelledby="photo-heading" aria-describedby="photo-help">
+    <h2 id="photo-heading">Foto kondisi <span>Wajib</span></h2>
+    <input ref={gallery} type="file" accept="image/*" onChange={selectPhoto} hidden />
+    <div className="photo-actions">
+      <button type="button" className="primary-action" disabled={preparing} onClick={() => setCameraOpen(true)} aria-haspopup="dialog">
+        <AppIcon name="camera" /> Ambil foto
+      </button>
+      <button type="button" className="secondary-action" disabled={preparing} onClick={() => gallery.current?.click()}>
+        <AppIcon name="photo" /> Pilih dari galeri
+      </button>
+    </div>
+    {cameraOpen && <ReportCamera onCapture={onChange} onDismiss={() => setCameraOpen(false)} />}
+    <p id="photo-help" className="small">JPG, PNG, atau WebP. Foto besar akan diperkecil hingga maksimal 5 MB.</p>
+    {preparing && <p role="status">Menyiapkan foto…</p>}
+    {error && <p className="report-error" role="alert">{error}</p>}
+    {photo && preview?.file === photo.file && <figure className="photo-preview">
+      <img className="report-photo" src={preview.url} alt="Pratinjau foto kondisi aduan" />
+      <figcaption>
+        <span className="small">{photo.file.name}</span>
+        <button type="button" className="secondary-action" disabled={preparing} onClick={() => onChange(null)}>
+          <AppIcon name="close" /> Hapus foto
+        </button>
+      </figcaption>
+    </figure>}
+  </section>
 }
 
-export default function CreateReportPage({ existing, onSaved }: { existing?: Report; onSaved: () => void }) {
+type ReportPageProps = { onSaved: () => void } & (
+  { existing?: Report; staffStatus?: never } | { existing: Report; staffStatus: StaffNextStatus }
+)
+
+export default function CreateReportPage({ existing, staffStatus, onSaved }: ReportPageProps) {
   const navigate = useNavigate()
   const [point, setPoint] = useState<Coordinates | null>(null)
   const [locating, setLocating] = useState(!existing)
   const [draft, setDraft] = useState(emptyDraft)
   const [photo, setPhoto] = useState<PhotoDraft | null>(null)
+  const [photoPreparing, setPhotoPreparing] = useState(false)
+  const [photoFeedback, setPhotoFeedback] = useState('')
   const [uploadedPath, setUploadedPath] = useState<string | null>(null)
   const [categories, setCategories] = useState<ReportCategory[] | null>(null)
   const [categoryError, setCategoryError] = useState(false)
@@ -51,10 +95,22 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
     return () => controller.abort()
   }, [existing, attempt])
 
-  function changePhoto(file: File | null) {
-    const message = file ? photoError(file) : ''
-    setError(message)
-    setPhoto(file && !message ? { file, path: newPhotoPath(file) } : null)
+  async function changePhoto(file: File | null) {
+    setPhotoFeedback('')
+    if (!file) {
+      setPhoto(null)
+      return
+    }
+    setError('')
+    setPhotoPreparing(true)
+    try {
+      const prepared = await prepareReportPhoto(file)
+      setPhoto({ file: prepared, path: newPhotoPath(prepared) })
+    } catch (cause) {
+      setPhotoFeedback(cause instanceof Error ? cause.message : 'Foto belum bisa diproses.')
+    } finally {
+      setPhotoPreparing(false)
+    }
   }
 
   async function save(allowNearby: boolean, targetId?: string) {
@@ -63,15 +119,19 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
       await uploadPhoto(photo.file, photo.path)
       setUploadedPath(photo.path)
     }
-    const id = targetId
-      ? await addReportUpdate(targetId, draft.note, photo.path)
-      : await createReport(draft, point!, photo.path, allowNearby)
+    const id = staffStatus && targetId
+      ? await advanceReportAsStaff(targetId, staffStatus, draft.note, photo.path)
+      : targetId
+        ? await addReportUpdate(targetId, draft.note, photo.path)
+        : await createReport(draft, point!, photo.path, allowNearby)
+    const notice = staffStatus ? 'Status laporan dan jurnal berhasil diperbarui.'
+      : targetId ? 'Update berhasil dikirim.' : 'Aduan berhasil dibuat.'
     onSaved()
-    navigate(`/laporan/${id}`, { replace: true, state: { notice: targetId ? 'Update berhasil dikirim.' : 'Aduan berhasil dibuat.' } })
+    navigate(`/laporan/${id}`, { replace: true, state: { notice } })
   }
 
   async function submit(allowNearby: boolean, targetId?: string) {
-    if (busy) return
+    if (busy || photoPreparing) return
     setError('')
     if (!photo || !draft.note.trim() || (!targetId && (!point || !draft.category || !draft.title.trim() || !draft.location.trim()))) {
       setError(!photo ? 'Lampirkan satu foto kondisi yang valid.' : 'Lengkapi semua isian wajib.')
@@ -92,9 +152,11 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
       } else {
         setError(message === 'lapor_report_closed'
           ? 'Laporan ini sudah diselesaikan atau sudah tidak tersedia.'
-          : message === 'lapor_category_inactive'
-            ? 'Kategori ini sudah tidak aktif. Pilih kategori yang baru.'
-            : 'Aduan belum tersimpan. Isian dan foto tetap tersedia. Coba lagi.')
+          : message === 'lapor_invalid_transition'
+            ? 'Status laporan sudah berubah. Buka kembali detail laporan untuk melihat status terbaru.'
+            : message === 'lapor_category_inactive'
+              ? 'Kategori ini sudah tidak aktif. Pilih kategori yang baru.'
+              : 'Perubahan belum tersimpan. Isian dan foto tetap tersedia. Coba lagi.')
         if (message === 'lapor_category_inactive') {
           setDraft((previous) => ({ ...previous, category: 0 }))
           setCandidates([])
@@ -106,10 +168,12 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
     }
   }
 
-  const title = existing || merging ? 'Tambahkan Update Kondisi' : locating ? 'Pilih Lokasi Kerusakan' : 'Lengkapi Laporan'
+  const residentTitle = existing || merging ? 'Tambahkan Update Kondisi' : locating ? 'Pilih Lokasi Kerusakan' : 'Lengkapi Laporan'
+  const title = staffStatus ? staffStatus === 'proses' ? 'Mulai Penanganan' : 'Selesaikan Laporan' : residentTitle
   return <main className="shell detail report-write">
     <div className="page-heading"><h1>{title}</h1></div>
     {locating ? <LocationPicker previous={point} onSelect={(chosen) => { setPoint(chosen); setLocating(false) }} /> : <>
+      {staffStatus && <p className="small">Status setelah disimpan · {STATUSES[staffStatus].label}</p>}
       {(existing || merging) && <p className="report-target">{(existing ?? merging)?.code} · {(existing ?? merging)?.title}</p>}
       {error && <p className="account-error report-error" role="alert">{error}</p>}
       <form className="card account-form" onSubmit={(event: FormEvent<HTMLFormElement>) => {
@@ -125,7 +189,7 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
             {!categories && !categoryError && <p role="status">Memuat kategori…</p>}
             {categoryError && <div>
               <p role="alert">Kategori belum bisa dimuat.</p>
-              <button className="text-link" type="button" onClick={() => {
+              <button className="secondary-action" type="button" onClick={() => {
                 setCategoryError(false); setAttempt((value) => value + 1)
               }}>Coba Lagi</button>
             </div>}
@@ -133,18 +197,19 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
             <label>Nama jalan atau area<input value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} required /></label>
             <div className="report-coordinates">
               <p className="small">Koordinat: {point?.latitude.toFixed(6)}, {point?.longitude.toFixed(6)}</p>
-              <button className="text-link" type="button" onClick={() => { setLocating(true); setCandidates([]) }}>Ubah Lokasi</button>
+              <button className="secondary-action" type="button" onClick={() => { setLocating(true); setCandidates([]) }}>Ubah Lokasi</button>
             </div>
           </>}
           <label>{existing || merging ? 'Catatan perkembangan' : 'Deskripsi kondisi'}<textarea rows={4} value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} required /></label>
-          <PhotoInput photo={photo} onChange={changePhoto} />
-          <button className="primary-action" type="submit" disabled={busy || (!existing && !merging && !categories?.length)}>
-            {busy ? 'Memproses…' : existing || merging ? 'Kirim Update' : 'Lanjut'}
+          <PhotoInput photo={photo} preparing={photoPreparing} error={photoFeedback}
+            onChange={(file) => { void changePhoto(file) }} />
+          <button className="primary-action" type="submit" disabled={busy || photoPreparing || (!existing && !merging && !categories?.length)}>
+            {busy ? 'Memproses…' : staffStatus ? 'Simpan status dan jurnal' : existing || merging ? 'Kirim Update' : 'Kirim laporan'}
           </button>
         </fieldset>
       </form>
-      {merging && <button className="text-link" type="button" disabled={busy} onClick={() => setMerging(null)}>Kembali ke Laporan Serupa</button>}
-      {existing && <Link className="text-link" to={`/laporan/${existing.id}`}>Kembali ke Detail Laporan</Link>}
+      {merging && <button className="secondary-action" type="button" disabled={busy} onClick={() => setMerging(null)}>Kembali ke Laporan Serupa</button>}
+      {existing && <Link className="secondary-action" to={`/laporan/${existing.id}`}>Kembali ke Detail Laporan</Link>}
     </>}
     {!locating && !existing && !merging && candidates.length > 0 && <section className="card similar" aria-labelledby="similar-heading">
       <h2 id="similar-heading">Laporan Serupa</h2>
@@ -156,12 +221,15 @@ export default function CreateReportPage({ existing, onSaved }: { existing?: Rep
             <span className={`status ${item.status}`}>{STATUSES[item.status].label}</span>
           </div>
           <h3>{item.title}</h3><p>{item.location}</p>
-          <button className="text-link" type="button" disabled={busy} onClick={() => { setError(''); setMerging(item) }}>Tambahkan Update ke Laporan Ini</button>
+          <p className="small">{item.residents} warga berkontribusi</p>
+          {item.photoUrl && <img className="candidate-photo" src={item.photoUrl}
+            alt={`Foto kondisi terbaru untuk ${item.code}`} loading="lazy" />}
+          <button className="secondary-action" type="button" disabled={busy} onClick={() => { setError(''); setMerging(item) }}>Tambahkan Update ke Laporan Ini</button>
         </article>)}
       </div>
       <div className="account-actions similar-actions">
         <button className="primary-action" type="button" disabled={busy} onClick={() => void submit(true)}>Tetap Buat Laporan Baru</button>
-        <button className="text-link" type="button" disabled={busy} onClick={() => setCandidates([])}>Kembali ke Formulir</button>
+        <button className="secondary-action" type="button" disabled={busy} onClick={() => setCandidates([])}>Kembali ke Formulir</button>
       </div>
     </section>}
   </main>

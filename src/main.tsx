@@ -3,11 +3,13 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import 'leaflet/dist/leaflet.css'
 import App from './App'
+import SplashVideo from './SplashVideo'
 import { AuthProvider } from './auth'
 import './styles.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter><AuthProvider><App /></AuthProvider></BrowserRouter>
+    <SplashVideo />
   </StrictMode>,
 )

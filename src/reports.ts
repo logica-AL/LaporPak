@@ -7,6 +7,13 @@ export const STATUSES = {
 } as const
 
 export type Status = keyof typeof STATUSES
+export type StaffNextStatus = Exclude<Status, 'belum_ada_tindakan'>
+
+export function nextStaffStatus(status: Status): StaffNextStatus | undefined {
+  if (status === 'belum_ada_tindakan') return 'proses'
+  if (status === 'proses') return 'diselesaikan'
+}
+
 export type EntryType = 'laporan_awal' | 'update_warga' | 'tindak_lanjut' | 'penyelesaian'
 
 export interface Report {

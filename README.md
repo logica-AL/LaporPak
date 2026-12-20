@@ -63,8 +63,7 @@ mendapat panduan konfirmasi sebelum login.
 Akun Pemerintah disiapkan oleh pengelola. Setelah pembentukan akun melalui
 Supabase Auth, pengelola menetapkan `role = 'pemerintah'` dan `instansi` pada
 profil berdasarkan UUID akun yang terverifikasi. Pendaftaran publik selalu
-menghasilkan akun Masyarakat. Dashboard Pemerintah pada tahap ini menampilkan
-antrean baca saja.
+menghasilkan akun Masyarakat.
 
 ## Buat Aduan
 
@@ -78,3 +77,11 @@ lalu pilih lokasi dan lengkapi laporan. Aplikasi memeriksa laporan aktif
 berkategori sama dalam radius 30 meter. Warga dapat menambahkan update pada
 laporan yang cocok atau menerbitkan titik baru secara terpisah. Hasilnya
 tampil di jurnal dengan foto bukti.
+
+## Penanganan oleh petugas
+
+Setelah migrasi kategori, jalankan
+`supabase/migrations/20261213000500_staff_report_workflow.sql`.
+Masuk sebagai Pemerintah, buka salah satu aduan dari dashboard, lalu pilih
+**Mulai penanganan** atau **Selesaikan laporan**. Catatan dan foto bukti wajib
+diisi. Supabase menyimpan status baru dan catatan jurnal dalam satu transaksi.
