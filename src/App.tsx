@@ -94,7 +94,7 @@ function PublicView({ reports, entries, mapView, staff = false }: { reports: Rep
     if (!selected) return
     if (focusSheet.current) sheet.current?.focus({ preventScroll: true })
     focusSheet.current = false
-    if (window.matchMedia('(max-width: 759px)').matches) sheet.current?.scrollIntoView({ block: 'nearest' })
+    sheet.current?.scrollIntoView({ block: 'nearest' })
   }, [selected])
 
   function filter(key: string, value: string) {
